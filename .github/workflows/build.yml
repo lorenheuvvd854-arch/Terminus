@@ -1,0 +1,60 @@
+name: Build
+
+on:
+  push:
+    branches: [ font-changer-iphone17-1 ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 27.0 (iOS 27.0 SDK)
+        run: sudo xcode-select -s /Applications/Xcode_27.app/Contents/Developer
+
+      - name: Show SDKs
+        run: xcodebuild -showsdks
+
+      - name: Static audits
+        run: |
+          python3 tests/audit_static.py
+          python3 demo/tests/audit_static.py
+
+      - name: Build Terminus
+        run: |
+          set -o pipefail
+          xcodebuild -project Terminus.xcodeproj -target Terminus \
+            -sdk iphoneos -configuration Release \
+            -derivedDataPath build/DerivedData/Terminus \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build-terminius.log
+
+      - name: Build Demo
+        run: |
+          set -o pipefail
+          xcodebuild -project demo/Demo.xcodeproj -target Demo \
+            -sdk iphoneos -configuration Release \
+            -derivedDataPath build/DerivedData/Demo \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build-demo.log
+
+      - name: Upload unsigned Demo.app
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Demo-unsigned
+          path: build/DerivedData/Demo/Build/Products/Release-iphoneos/Demo.app
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: build-*.log
+          if-no-files-found: ignore
