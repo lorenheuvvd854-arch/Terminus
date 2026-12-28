@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - ane-pacibsp-fix
+      - ane-pacibsp-fix-m26
   workflow_dispatch:
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 20
 
     steps:
