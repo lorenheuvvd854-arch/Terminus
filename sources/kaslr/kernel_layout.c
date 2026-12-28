@@ -892,8 +892,6 @@ static int KRWFindHostStatsBeta(const KRWReader *reader,
     const size_t length = (size_t)text->filesize;
     uint64_t bases[8];
     size_t baseCount = 0;
-    uint64_t backingData[8];
-    size_t backingCount = 0;
 
     for (size_t offset = 0; offset + 12 <= length; offset += 4) {
         uint32_t mov = KRWCodeWord(code, offset);
@@ -911,34 +909,16 @@ static int KRWFindHostStatsBeta(const KRWReader *reader,
                            KRWCodeWord(code, offset - back),
                            KRWCodeWord(code, offset - back + 4), &base) &&
                 (KRWCodeWord(code, offset - back + 4) & 0x1fu) == ra) {
-                if (baseCount < 8) bases[baseCount++] = base;
-                break;
-            }
-        }
-    }
-    for (size_t offset = 8; offset + 8 <= length; offset += 4) {
-        uint32_t casa = KRWCodeWord(code, offset);
-        if ((casa & 0xffe00000u) != 0xc8e00000u) continue;
-        uint32_t rn = (casa >> 5) & 0x1fu;
-        for (size_t back = 8; back <= 16 && offset >= back + 8; back += 4) {
-            uint64_t backing = 0;
-            if (KRWADRPAdd(text->vmaddr + offset - back,
-                           KRWCodeWord(code, offset - back),
-                           KRWCodeWord(code, offset - back + 4), &backing) &&
-                (KRWCodeWord(code, offset - back + 4) & 0x1fu) == rn) {
-                uint64_t data = backing + 8;
                 bool duplicate = false;
-                for (size_t i = 0; i < backingCount; ++i) {
-                    if (backingData[i] == data) duplicate = true;
+                for (size_t i = 0; i < baseCount; ++i) {
+                    if (bases[i] == base) duplicate = true;
                 }
-                if (!duplicate && backingCount < 8) {
-                    backingData[backingCount++] = data;
-                }
+                if (!duplicate && baseCount < 8) bases[baseCount++] = base;
                 break;
             }
         }
     }
-    if (baseCount == 0 || backingCount == 0) return -1;
+    if (baseCount == 0) return -1;
 
     uint64_t fields[KRW_MAX_CHAINED_QUERIES];
     uint64_t values[KRW_MAX_CHAINED_QUERIES] = {0};
@@ -952,15 +932,33 @@ static int KRWFindHostStatsBeta(const KRWReader *reader,
     if (count == 0 || KRWResolveChainedPointers(reader, root,
                                                  fields, values, count,
                                                  false, NULL, 0) != 0) return -1;
+    // Match the resolved chained-pointer values against every CASA-derived
+    // backing array (backing + 8) without capping the candidate set: beta
+    // has hundreds of unrelated CASA sites, and the host array is not among
+    // the first few in scan order.
+    bool matched[KRW_MAX_CHAINED_QUERIES] = {false};
+    for (size_t offset = 8; offset + 8 <= length; offset += 4) {
+        uint32_t casa = KRWCodeWord(code, offset);
+        if ((casa & 0xffe00000u) != 0xc8e00000u) continue;
+        uint32_t rn = (casa >> 5) & 0x1fu;
+        for (size_t back = 8; back <= 16 && offset >= back + 8; back += 4) {
+            uint64_t backing = 0;
+            if (KRWADRPAdd(text->vmaddr + offset - back,
+                           KRWCodeWord(code, offset - back),
+                           KRWCodeWord(code, offset - back + 4), &backing) &&
+                (KRWCodeWord(code, offset - back + 4) & 0x1fu) == rn) {
+                uint64_t data = backing + 8;
+                for (size_t i = 0; i < count; ++i) {
+                    if (!matched[i] && values[i] == data) matched[i] = true;
+                }
+                break;
+            }
+        }
+    }
     size_t matches = 0;
     KRWHostStats candidate = {0};
     for (size_t i = 0; i < count; ++i) {
-        if (!values[i]) continue;
-        bool validData = false;
-        for (size_t j = 0; j < backingCount; ++j) {
-            if (values[i] == backingData[j]) validData = true;
-        }
-        if (!validData) continue;
+        if (!matched[i]) continue;
         candidate.control = fields[i] - 0x18u;
         candidate.dataFromCode = values[i];
         ++matches;
