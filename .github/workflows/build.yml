@@ -97,3 +97,41 @@ jobs:
               --target "$GITHUB_SHA" --title "$release_title" \
               --notes "$release_notes" --latest
           fi
+
+  build-fallback:
+    # Fallback when the xcode-27 queue is saturated/cancelled: public Xcode 26
+    # SDK with a 26.5 minimum deployment target (no iOS 27-only APIs in use).
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      IPHONEOS_DEPLOYMENT_TARGET: 26.5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build Terminus
+        run: >-
+          xcodebuild
+          -project Terminus.xcodeproj
+          -scheme Terminus
+          -configuration Release
+          -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -derivedDataPath "$RUNNER_TEMP/TerminusFB"
+          CODE_SIGNING_ALLOWED=NO
+          clean build
+
+      - name: Package unsigned fallback IPA
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts "$RUNNER_TEMP/FBIPA/Payload"
+          cp -R "$RUNNER_TEMP/TerminusFB/Build/Products/Release-iphoneos/Terminus.app" \
+            "$RUNNER_TEMP/FBIPA/Payload/"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/FBIPA/Payload" artifacts/Terminus-fallback.ipa
+
+      - name: Upload fallback IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: Terminus-unsigned-fallback
+          path: artifacts/Terminus-fallback.ipa
+          if-no-files-found: error
