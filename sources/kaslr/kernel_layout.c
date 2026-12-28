@@ -53,11 +53,14 @@ typedef struct {
     uint64_t dataFromCode;
 } KRWHostStats;
 
+#define KRW_MAX_CHAINED_QUERIES 96u
+
 static int KRWResolveChainedPointers(const KRWReader *reader,
                                      const KRWImage *root,
                                      const uint64_t *addresses,
                                      uint64_t *values,
                                      size_t count,
+                                     bool required,
                                      char *reason,
                                      size_t reasonSize);
 
@@ -937,20 +940,22 @@ static int KRWFindHostStatsBeta(const KRWReader *reader,
     }
     if (baseCount == 0 || backingCount == 0) return -1;
 
-    uint64_t fields[8];
-    uint64_t values[8];
+    uint64_t fields[KRW_MAX_CHAINED_QUERIES];
+    uint64_t values[KRW_MAX_CHAINED_QUERIES] = {0};
     size_t count = 0;
     for (size_t i = 0; i < baseCount; ++i) {
-        for (uint64_t index = 0; index < 12 && count < 8; ++index) {
+        for (uint64_t index = 0;
+             index < 12 && count < KRW_MAX_CHAINED_QUERIES; ++index) {
             fields[count++] = bases[i] + 0x28u * index + 0x18u;
         }
     }
     if (count == 0 || KRWResolveChainedPointers(reader, root,
                                                  fields, values, count,
-                                                 NULL, 0) != 0) return -1;
+                                                 false, NULL, 0) != 0) return -1;
     size_t matches = 0;
     KRWHostStats candidate = {0};
     for (size_t i = 0; i < count; ++i) {
+        if (!values[i]) continue;
         bool validData = false;
         for (size_t j = 0; j < backingCount; ++j) {
             if (values[i] == backingData[j]) validData = true;
@@ -1589,21 +1594,27 @@ static int KRWResolveChainedPointers(const KRWReader *reader,
                                      const uint64_t *addresses,
                                      uint64_t *values,
                                      size_t count,
+                                     bool required,
                                      char *reason,
                                      size_t reasonSize)
 {
-    uint64_t desiredFileoffs[8] = {0};
-    bool found[8] = {false};
-    if (count == 0 || count > 8) {
+    uint64_t desiredFileoffs[KRW_MAX_CHAINED_QUERIES] = {0};
+    bool found[KRW_MAX_CHAINED_QUERIES] = {false};
+    if (count == 0 || count > KRW_MAX_CHAINED_QUERIES) {
         return KRWFail(reason, reasonSize,
                        "invalid chained-pointer request count");
     }
+    size_t expected = 0;
     for (size_t index = 0; index < count; ++index) {
         if (!KRWVMToFile(root, addresses[index], 8,
                          &desiredFileoffs[index])) {
-            return KRWFail(reason, reasonSize,
-                           "chained-pointer field is not file-backed");
+            if (required) {
+                return KRWFail(reason, reasonSize,
+                               "chained-pointer field is not file-backed");
+            }
+            continue;
         }
+        ++expected;
     }
     uint64_t dataoff = 0;
     uint64_t datasize = 0;
@@ -1695,7 +1706,7 @@ static int KRWResolveChainedPointers(const KRWReader *reader,
                         ++foundCount;
                     }
                 }
-                if (foundCount == count) return 0;
+                if (foundCount == expected) return 0;
                 uint64_t next = (raw >> 51) & 0xfffu;
                 if (next == 0) break;
                 pointer += next * 4;
@@ -1706,8 +1717,9 @@ static int KRWResolveChainedPointers(const KRWReader *reader,
             }
         }
     }
-    return KRWFail(reason, reasonSize,
-                   "required cache pointers are absent from fixups");
+    return required ? KRWFail(reason, reasonSize,
+                              "required cache pointers are absent from fixups")
+                    : (expected > 0 ? 0 : -1);
 }
 
 static int KRWCountScratchOwners(const KRWReader *reader,
@@ -2132,7 +2144,7 @@ int krw_kernel_layout_resolve(const void *bytes,
     uint64_t pointerValues[3] = {0};
     if (KRWResolveChainedPointers(&reader, &collection.root,
                                   pointerFields, pointerValues, 3,
-                                  reason, reasonSize) != 0) return -1;
+                                  true, reason, reasonSize) != 0) return -1;
     layout->hostVMInfo64DataBase = pointerValues[0];
     layout->bulkReadAckDataBase = pointerValues[1];
     layout->bulkReadDataBase = pointerValues[2];
