@@ -532,7 +532,18 @@ static size_t squeeze(void)
 	size_t avail = os_proc_available_memory();
 	if (!avail)
 		return 0;
-	sq_cap = (int)(avail / SQ_CHUNK) + 1;
+	/* os_proc_available_memory() can report nearly all of RAM on some
+	 * builds, but the binding limit is system-wide page shortage: holding
+	 * ~5.5 GB on a 6.6 GB device got the app jetsam-killed
+	 * (vm-pageshortage). Cap held pressure at 40% of RAM; the same LZFSE
+	 * leak pins slides with ~2.5 GB held on this device class. */
+	uint64_t memsize = 0;
+	size_t ml = sizeof memsize;
+	sysctlbyname("hw.memsize", &memsize, &ml, NULL, 0);
+	size_t cap = avail;
+	if (memsize)
+		cap = memsize * 2 / 5 < (uint64_t)cap ? (size_t)(memsize * 2 / 5) : cap;
+	sq_cap = (int)(cap / SQ_CHUNK) + 1;
 	if (!(sq = calloc((size_t)sq_cap, sizeof *sq)))
 		return 0;
 	uint64_t x = 0x243F6A8885A308D3ull ^ (uint64_t)getpid();
