@@ -420,7 +420,9 @@ static bool KRWFindFunctionStart(const uint8_t *code, size_t length,
 {
     if (offset >= length || (offset & 3u)) return false;
     for (;;) {
-        if (KRWCodeWord(code, offset) == 0xd503245fu) {
+        const uint32_t word = KRWCodeWord(code, offset);
+        // Beta-1 ANE helpers can begin with paciasp/pacibsp rather than retab.
+        if (word == 0xd503245fu || word == 0xd503237fu || word == 0xd50323ffu) {
             *start = offset;
             return true;
         }
