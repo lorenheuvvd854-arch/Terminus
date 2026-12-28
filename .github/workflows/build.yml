@@ -6,18 +6,34 @@ on:
       - main
       - ane-pacibsp-fix
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner label (single macOS job per run; multi-job runs keep getting cancelled in the saturated macOS queues)"
+        type: choice
+        options:
+          - xcode-27
+          - macos-26-intel
+          - macos-15
+        default: xcode-27
+      deployment_target:
+        description: "IPHONEOS_DEPLOYMENT_TARGET override, empty = project default (27.0); use 26.5 for macos-26-intel, 26.2 for macos-15"
+        type: string
+        default: ""
 
 permissions:
   contents: write
 
 jobs:
   build:
-    # GitHub-hosted Xcode 27 runner (macOS 27 arm64, iOS 27 SDK).
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Select Xcode 26.3 (macos-15 only)
+        if: inputs.runner == 'macos-15'
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
 
       - name: Build Terminus
         run: >-
@@ -29,6 +45,7 @@ jobs:
           -destination 'generic/platform=iOS'
           -derivedDataPath "$RUNNER_TEMP/Terminus"
           CODE_SIGNING_ALLOWED=NO
+          ${{ inputs.deployment_target != '' && format('IPHONEOS_DEPLOYMENT_TARGET={0}', inputs.deployment_target) || '' }}
           clean build
 
       - name: Build Demo
@@ -41,6 +58,7 @@ jobs:
           -destination 'generic/platform=iOS'
           -derivedDataPath "$RUNNER_TEMP/Demo"
           CODE_SIGNING_ALLOWED=NO
+          ${{ inputs.deployment_target != '' && format('IPHONEOS_DEPLOYMENT_TARGET={0}', inputs.deployment_target) || '' }}
           clean build
 
       - name: Package unsigned IPAs
@@ -98,44 +116,3 @@ jobs:
               --target "$GITHUB_SHA" --title "$release_title" \
               --notes "$release_notes" --latest
           fi
-
-  build-fallback:
-    # Fallback when the xcode-27 queue is saturated/cancelled: public Xcode 26
-    # SDK with a 26.5 minimum deployment target (no iOS 27-only APIs in use).
-    # Intel Tahoe pool (macos-26-intel, default Xcode 26.6 / iOS SDK 26.5) is
-    # separate from the saturated arm64 pools.
-    runs-on: macos-26-intel
-    timeout-minutes: 20
-    env:
-      IPHONEOS_DEPLOYMENT_TARGET: 26.5
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Build Terminus
-        run: >-
-          xcodebuild
-          -project Terminus.xcodeproj
-          -scheme Terminus
-          -configuration Release
-          -sdk iphoneos
-          -destination 'generic/platform=iOS'
-          -derivedDataPath "$RUNNER_TEMP/TerminusFB"
-          CODE_SIGNING_ALLOWED=NO
-          IPHONEOS_DEPLOYMENT_TARGET=26.5
-          clean build
-
-      - name: Package unsigned fallback IPA
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts "$RUNNER_TEMP/FBIPA/Payload"
-          cp -R "$RUNNER_TEMP/TerminusFB/Build/Products/Release-iphoneos/Terminus.app" \
-            "$RUNNER_TEMP/FBIPA/Payload/"
-          ditto -c -k --sequesterRsrc --keepParent \
-            "$RUNNER_TEMP/FBIPA/Payload" artifacts/Terminus-fallback.ipa
-
-      - name: Upload fallback IPA
-        uses: actions/upload-artifact@v7
-        with:
-          name: Terminus-unsigned-fallback
-          path: artifacts/Terminus-fallback.ipa
-          if-no-files-found: error
