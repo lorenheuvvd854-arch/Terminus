@@ -628,7 +628,7 @@ static int KRWFindANEReadFlow(const uint8_t *code, size_t length,
                 haveStore = true;
             } else if (haveStore && !haveObjectLoad &&
                        KRWDecodeLDRW(instruction, &value, &base, &field) &&
-                       field == 0x48) {
+                       field == 0x40) {
                 haveObjectLoad = true;
             } else if (haveObjectLoad &&
                        KRWDecodeLDRX(instruction, &value, &base, &field)) {
@@ -716,8 +716,8 @@ static bool KRWValidANEGeometry(const KRWKernelLayout *layout)
         layout->writeLowPlane == 91 && layout->writeHighPlane == 92;
     const uint32_t link = layout->readPostObjectLinkOffset;
     const bool redirect = link >= 0x2600 && link <= 0x2738 &&
-        (link & 7u) == 0 && layout->readSinkLowPlane == 237 &&
-        layout->readSinkHighPlane == 238 &&
+        (link & 7u) == 0 && layout->readSinkLowPlane == 235 &&
+        layout->readSinkHighPlane == 236 &&
         layout->writeLowPlane == 93 && layout->writeHighPlane == 94;
     return legacy || redirect;
 }
