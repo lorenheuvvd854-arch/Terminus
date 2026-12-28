@@ -102,7 +102,9 @@ jobs:
   build-fallback:
     # Fallback when the xcode-27 queue is saturated/cancelled: public Xcode 26
     # SDK with a 26.5 minimum deployment target (no iOS 27-only APIs in use).
-    runs-on: macos-26
+    # Intel Tahoe pool (macos-26-intel, default Xcode 26.6 / iOS SDK 26.5) is
+    # separate from the saturated arm64 pools.
+    runs-on: macos-26-intel
     timeout-minutes: 20
     env:
       IPHONEOS_DEPLOYMENT_TARGET: 26.5
@@ -119,6 +121,7 @@ jobs:
           -destination 'generic/platform=iOS'
           -derivedDataPath "$RUNNER_TEMP/TerminusFB"
           CODE_SIGNING_ALLOWED=NO
+          IPHONEOS_DEPLOYMENT_TARGET=26.5
           clean build
 
       - name: Package unsigned fallback IPA
