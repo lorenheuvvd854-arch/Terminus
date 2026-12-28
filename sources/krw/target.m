@@ -165,7 +165,16 @@ BOOL KRWTargetConfigure(const KRWKernelLayout *layout,
         layout->readPostObjectLinkOffset != 0 &&
         layout->readSinkLowPlane == 237 &&
         layout->writeLowPlane == 93;
-    if (!legacyGeometry && !redirectGeometry) {
+    // iOS 27.0 beta (24A5355q) hybrid geometry: redirect-style post-object
+    // link with legacy read planes and redirect write planes. The subtype
+    // switch below keys off redirectGeometry, so hybrid takes the legacy
+    // branches (e.g. subtype 9: read_s9 + zero_s9, one zero map), while
+    // downstream post-object handling keys off the link offset directly.
+    const BOOL hybridGeometry =
+        layout->readPostObjectLinkOffset != 0 &&
+        layout->readSinkLowPlane == 235 &&
+        layout->writeLowPlane == 93;
+    if (!legacyGeometry && !redirectGeometry && !hybridGeometry) {
         return KRWTargetFail(errorMessage,
             @"the derived ANE carrier geometry has no supported model plan");
     }
