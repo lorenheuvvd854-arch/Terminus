@@ -1048,7 +1048,7 @@ static int KRWFindPIDHash(const KRWReader *reader,
         // Beta hash chain: same umaddl/movk hash with the descriptor ADRP+LDR
         // directly preceding ubfx/bfi/mov/umull and the movk pair.
         static const KRWMaskedInstruction betaSignature[] = {
-            {0x90000008u, 0x9f00001fu}, {0xf9464508u, 0xffc003ffu},
+            {0x90000008u, 0x9f00001fu}, {0xf9400108u, 0xffc003ffu},
             {0xd370fd09u, 0xffffffffu}, {0xb2501d08u, 0xffffffffu},
             {0x9280000au, 0xffffffffu}, {0x9ac92549u, 0xffffffffu},
             {0x4a400000u, 0xffe00000u}, {0x5286a5abu, 0xffffffffu},
