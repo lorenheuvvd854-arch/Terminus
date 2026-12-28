@@ -14,6 +14,11 @@ jobs:
   build:
     runs-on: macos-15-intel
     timeout-minutes: 20
+    env:
+      # Public GitHub macOS runners ship Xcode 26 (iOS SDK <= 26.5); the code
+      # uses no iOS 27-only APIs, so building with a 26.5 minimum deployment
+      # target produces an unsigned binary that still runs on iOS 27.
+      IPHONEOS_DEPLOYMENT_TARGET: 26.5
 
     steps:
       - uses: actions/checkout@v7
