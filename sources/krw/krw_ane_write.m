@@ -362,7 +362,14 @@ static BOOL UsesH12Carrier(const KRWTarget *target) {
     if (zeroLoadResult) *zeroLoadResult = nil;
     if (maxLoadResult) *maxLoadResult = nil;
     if (![self validateAlignedWriteAddress:address error:error]) return NO;
-    if (![self zero64AtAddress:address loadResult:zeroLoadResult
+    // iOS 27.0 beta (24A5355q) S9 hybrid: none of the one-map zero carriers
+    // reaches the pinned post-store reject, while write64_max does. Skip the
+    // zero pass for nonzero values so the max carrier writes the value alone.
+    const BOOL maxOnlyWrite = value != 0 &&
+        _target.hwxCPUSubtype == 9 && _target.zeroMapCount == 1 &&
+        _target.readSinkLowPlane == 235 && _target.writeLowPlane == 93;
+    if (!maxOnlyWrite &&
+        ![self zero64AtAddress:address loadResult:zeroLoadResult
                          error:error]) return NO;
     if (value == 0) return YES;
     if (![self write64MaxAtAddress:address value:value
