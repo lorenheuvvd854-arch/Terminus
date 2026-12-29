@@ -254,8 +254,10 @@ BOOL KRWTargetConfigure(const KRWKernelLayout *layout,
             // The beta hybrid keeps the one-map S9 zero path. Its zero graph
             // is the H16 zero_template retargeted to subtype 9 by templateNamed:
             // (0x80 assignment/additive grammar matching STUR XZR,[X29,#-0x80]),
-            // which the exact-build profile marks as hardware-unvalidated.
-            configured.transientZeroWrite = redirectGeometry;
+            // but on 24A5355q no one-map zero carrier reaches the pinned
+            // post-store reject while write64_max does. Route hybrid through
+            // the composed exact-write path so nonzero writes use max-only.
+            configured.transientZeroWrite = redirectGeometry || hybridGeometry;
             configured.zeroMapCount = redirectGeometry ? 2 : 1;
             read = &kReadS9;
             zero = hybridGeometry ? &kZeroGeneric
