@@ -166,10 +166,10 @@ BOOL KRWTargetConfigure(const KRWKernelLayout *layout,
         layout->readSinkLowPlane == 237 &&
         layout->writeLowPlane == 93;
     // iOS 27.0 beta (24A5355q) hybrid geometry: redirect-style post-object
-    // link with legacy read planes and redirect write planes. The subtype
-    // switch below keys off redirectGeometry, so hybrid takes the legacy
-    // branches (e.g. subtype 9: read_s9 + zero_s9, one zero map), while
-    // downstream post-object handling keys off the link offset directly.
+    // link with legacy read planes and redirect write planes. Treat its
+    // post-object/zero plane path as redirect (the one-map zero_s9 carrier
+    // loads as a valid model on this beta without the pinned post-store reject),
+    // while keeping the S9 read graph for the legacy read sink planes.
     const BOOL hybridGeometry =
         layout->readPostObjectLinkOffset != 0 &&
         layout->readSinkLowPlane == 235 &&
@@ -241,14 +241,18 @@ BOOL KRWTargetConfigure(const KRWKernelLayout *layout,
             configured.zeroMapCount = redirectGeometry ? 2 : 1;
             zero = redirectGeometry ? &kZeroRedirect : &kZeroGeneric;
             break;
-        case 9:
+        case 9: {
             // S9 has native one-map and two-map model sets. Geometry chooses
             // the zero graph, while both read graphs use the same S9 model.
-            configured.transientZeroWrite = redirectGeometry;
-            configured.zeroMapCount = redirectGeometry ? 2 : 1;
+            // The beta hybrid uses the redirect post-object path (link!=0,
+            // write plane 93), so its zero graph is the two-map redirect.
+            const BOOL redirectZero = redirectGeometry || hybridGeometry;
+            configured.transientZeroWrite = redirectZero;
+            configured.zeroMapCount = redirectZero ? 2 : 1;
             read = &kReadS9;
-            zero = redirectGeometry ? &kZeroRedirect : &kZeroS9;
+            zero = redirectZero ? &kZeroRedirect : &kZeroS9;
             break;
+        }
         case 10:
         case 11:
             configured.transientZeroWrite = redirectGeometry;
