@@ -128,7 +128,18 @@ static BOOL KRWIsTransientResourceError(NSError *error) {
         [seen addObject:[NSValue valueWithNonretainedObject:cursor]];
         if ([cursor.domain isEqualToString:@"com.apple.appleneuralengine"] &&
             (cursor.code == 54 || cursor.code == 6)) {
-            // Both codes report temporary program-slot exhaustion.
+            // Both codes report temporary program-slot exhaustion, except
+            // the beta pinned post-store reject (underlying 1, stage 4),
+            // which is deterministic and must not be retried.
+            NSNumber *underlying = [cursor.userInfo[@"_ANEErrorUnderlyingStatus"]
+                isKindOfClass:NSNumber.class]
+                ? cursor.userInfo[@"_ANEErrorUnderlyingStatus"] : nil;
+            NSNumber *stage = [cursor.userInfo[@"_ANEErrorLoadStage"]
+                isKindOfClass:NSNumber.class]
+                ? cursor.userInfo[@"_ANEErrorLoadStage"] : nil;
+            if (underlying.unsignedIntValue == 1 && stage.unsignedIntValue == 4) {
+                return NO;
+            }
             return YES;
         }
         id next = cursor.userInfo[NSUnderlyingErrorKey];
