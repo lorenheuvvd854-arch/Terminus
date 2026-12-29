@@ -251,12 +251,14 @@ BOOL KRWTargetConfigure(const KRWKernelLayout *layout,
         case 9:
             // S9 has native one-map and two-map model sets. Geometry chooses
             // the zero graph, while both read graphs use the same S9 model.
-            // The beta hybrid keeps the one-map S9 zero path but uses the
-            // full 28-map runtime skeleton so the zero store actually fires.
+            // The beta hybrid keeps the one-map S9 zero path. Its zero graph
+            // is the H16 zero_template retargeted to subtype 9 by templateNamed:
+            // (0x80 assignment/additive grammar matching STUR XZR,[X29,#-0x80]),
+            // which the exact-build profile marks as hardware-unvalidated.
             configured.transientZeroWrite = redirectGeometry;
             configured.zeroMapCount = redirectGeometry ? 2 : 1;
             read = &kReadS9;
-            zero = hybridGeometry ? &kZeroS9Full
+            zero = hybridGeometry ? &kZeroGeneric
                                   : (redirectGeometry ? &kZeroRedirect
                                                       : &kZeroS9);
             break;
