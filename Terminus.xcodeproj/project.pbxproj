@@ -39,6 +39,7 @@
 		A10000000000000000000034 /* read_s9_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000004D /* read_s9_template.hwx */; };
 		A10000000000000000000035 /* zero_s6_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000004E /* zero_s6_template.hwx */; };
 		A10000000000000000000036 /* zero_s9_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000004F /* zero_s9_template.hwx */; };
+		A1000000000000000000004A /* zero_s9_28_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000005A /* zero_s9_28_template.hwx */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -94,6 +95,7 @@
 		A2000000000000000000004D /* read_s9_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; path = read_s9_template.hwx; sourceTree = "<group>"; };
 		A2000000000000000000004E /* zero_s6_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; path = zero_s6_template.hwx; sourceTree = "<group>"; };
 		A2000000000000000000004F /* zero_s9_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; path = zero_s9_template.hwx; sourceTree = "<group>"; };
+		A2000000000000000000005A /* zero_s9_28_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; path = zero_s9_28_template.hwx; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -202,6 +204,7 @@
 				A2000000000000000000004D /* read_s9_template.hwx */,
 				A2000000000000000000004E /* zero_s6_template.hwx */,
 				A2000000000000000000004F /* zero_s9_template.hwx */,
+				A2000000000000000000005A /* zero_s9_28_template.hwx */,
 			);
 			path = resources;
 			sourceTree = "<group>";
@@ -291,6 +294,7 @@
 				A10000000000000000000034 /* read_s9_template.hwx in Resources */,
 				A10000000000000000000035 /* zero_s6_template.hwx in Resources */,
 				A10000000000000000000036 /* zero_s9_template.hwx in Resources */,
+				A1000000000000000000004A /* zero_s9_28_template.hwx in Resources */,
 				A10000000000000000000021 /* assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

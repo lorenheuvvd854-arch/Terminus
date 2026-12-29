@@ -57,6 +57,14 @@ static const KRWTemplate kZeroS9 = {
     "zero_s9_template", 65536,
     "9c04e4cff00cd8635cbf1cb25544193eb613a52d53461d7d3206fe166ff65cfe",
 };
+// Native subtype-9 28-map zero carrier: the read_s9 runtime graph with its
+// single m00 pair retargeted to zero planes 105/106 (file offsets 0x566c and
+// 0x57a0). Keeps the full 12 kind=6 store descriptors of the 28-map skeleton,
+// unlike the truncated 12-map zero_s9 template.
+static const KRWTemplate kZeroS9Full = {
+    "zero_s9_28_template", 65536,
+    "7847fedbe104debdcc10f6a7da91aeacad9bcfb118afdc8d418c4e86ade62fff",
+};
 
 static BOOL KRWTargetFail(NSString * _Nullable * _Nullable errorMessage,
                           NSString *message) {
@@ -166,10 +174,9 @@ BOOL KRWTargetConfigure(const KRWKernelLayout *layout,
         layout->readSinkLowPlane == 237 &&
         layout->writeLowPlane == 93;
     // iOS 27.0 beta (24A5355q) hybrid geometry: redirect-style post-object
-    // link with legacy read planes and redirect write planes. Treat its
-    // post-object/zero plane path as redirect (the one-map zero_s9 carrier
-    // loads as a valid model on this beta without the pinned post-store reject),
-    // while keeping the S9 read graph for the legacy read sink planes.
+    // link with legacy read planes and redirect write planes. Hybrid uses the
+    // native subtype-9 one-map zero carrier derived from the full 28-map S9
+    // read skeleton, so it must reach the pinned post-store reject.
     const BOOL hybridGeometry =
         layout->readPostObjectLinkOffset != 0 &&
         layout->readSinkLowPlane == 235 &&
@@ -241,18 +248,18 @@ BOOL KRWTargetConfigure(const KRWKernelLayout *layout,
             configured.zeroMapCount = redirectGeometry ? 2 : 1;
             zero = redirectGeometry ? &kZeroRedirect : &kZeroGeneric;
             break;
-        case 9: {
+        case 9:
             // S9 has native one-map and two-map model sets. Geometry chooses
             // the zero graph, while both read graphs use the same S9 model.
-            // The beta hybrid uses the redirect post-object path (link!=0,
-            // write plane 93), so its zero graph is the two-map redirect.
-            const BOOL redirectZero = redirectGeometry || hybridGeometry;
-            configured.transientZeroWrite = redirectZero;
-            configured.zeroMapCount = redirectZero ? 2 : 1;
+            // The beta hybrid keeps the one-map S9 zero path but uses the
+            // full 28-map runtime skeleton so the zero store actually fires.
+            configured.transientZeroWrite = redirectGeometry;
+            configured.zeroMapCount = redirectGeometry ? 2 : 1;
             read = &kReadS9;
-            zero = redirectZero ? &kZeroRedirect : &kZeroS9;
+            zero = hybridGeometry ? &kZeroS9Full
+                                  : (redirectGeometry ? &kZeroRedirect
+                                                      : &kZeroS9);
             break;
-        }
         case 10:
         case 11:
             configured.transientZeroWrite = redirectGeometry;

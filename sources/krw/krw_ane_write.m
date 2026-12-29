@@ -272,15 +272,11 @@ static BOOL UsesH12Carrier(const KRWTarget *target) {
     const BOOL confirmedCompleted = _target.acceptsCompletedLoad &&
         !result.exceptionRaised && result.loaded &&
         result.programHandle != 0 && !result.loadError;
-    // iOS 27.0 beta (24A5355q) S9 hybrid: the driver accepts the completed
-    // zero_s9 runtime graph instead of raising the pinned post-store reject,
-    // identical to the native H12/H15 completion path.
-    const BOOL s9Completed = _target.hwxCPUSubtype == 9 &&
-        _target.zeroMapCount == 1 && _target.writeLowPlane == 93 &&
-        !result.exceptionRaised && result.loaded &&
-        result.programHandle != 0 && !result.loadError;
+    // Subtype-9 S9 zero carriers must reach the pinned post-store failure:
+    // accepting a completed load from the truncated zero_s9 graph produced a
+    // kernel panic in AppleH16ANEInterface because no exploit store occurred.
     if (!h12Completed && !s6Completed && !h13Completed &&
-        !confirmedCompleted && !s9Completed &&
+        !confirmedCompleted &&
         ![self expectedFailResult:result op:@"zero64" error:error]) return NO;
     if (loadResult) *loadResult = result;
     return YES;
@@ -344,11 +340,7 @@ static BOOL UsesH12Carrier(const KRWTarget *target) {
         _target.writeLowPlane == 93 && !result.exceptionRaised &&
         result.loaded && result.programHandle != 0 &&
         result.numInputs == 7 && result.numOutputs == 1;
-    const BOOL s9Completed = _target.hwxCPUSubtype == 9 &&
-        _target.writeLowPlane == 93 && !result.exceptionRaised &&
-        result.loaded && result.programHandle != 0 &&
-        result.numInputs == 7 && result.numOutputs == 1;
-    if (!redirectCompleted && !s6Completed && !s9Completed &&
+    if (!redirectCompleted && !s6Completed &&
         ![self expectedFailResult:result op:@"write64_max" error:error]) return NO;
     if (loadResult) *loadResult = result;
     return YES;
