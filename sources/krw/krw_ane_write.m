@@ -165,6 +165,13 @@ static BOOL UsesH12Carrier(const KRWTarget *target) {
 }
 
 - (BOOL)zero64AtAddress:(uint64_t)address error:(NSError **)error {
+    // iOS 27.0 beta (24A5355q) S9 hybrid: no one-map zero carrier reaches the
+    // pinned post-store reject, while write64_max does. Its second umax operand
+    // is zero, so value=0 produces the required zero store for all callers.
+    if (_target.hwxCPUSubtype == 9 && _target.zeroMapCount == 1 &&
+        _target.readSinkLowPlane == 235 && _target.writeLowPlane == 93) {
+        return [self write64MaxAtAddress:address value:0 error:error];
+    }
     return [self zero64AtAddress:address loadResult:NULL error:error];
 }
 
@@ -363,10 +370,10 @@ static BOOL UsesH12Carrier(const KRWTarget *target) {
     if (maxLoadResult) *maxLoadResult = nil;
     if (![self validateAlignedWriteAddress:address error:error]) return NO;
     // iOS 27.0 beta (24A5355q) S9 hybrid: none of the one-map zero carriers
-    // reaches the pinned post-store reject, while write64_max does. Skip the
-    // zero pass for nonzero values so the max carrier writes the value alone.
-    const BOOL maxOnlyWrite = value != 0 &&
-        _target.hwxCPUSubtype == 9 && _target.zeroMapCount == 1 &&
+    // reaches the pinned post-store reject, while write64_max does. The max
+    // carrier's second umax operand is zero, so it writes value (including 0).
+    const BOOL maxOnlyWrite = _target.hwxCPUSubtype == 9 &&
+        _target.zeroMapCount == 1 &&
         _target.readSinkLowPlane == 235 && _target.writeLowPlane == 93;
     if (!maxOnlyWrite &&
         ![self zero64AtAddress:address loadResult:zeroLoadResult
